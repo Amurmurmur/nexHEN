@@ -25,6 +25,10 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 
 ### Both consoles
 
+#### Cheats & Patches
+
+- The **OnionHEN** cheat source is now called [HEN Cheats Collection](https://github.com/TeeKay87/HEN-Cheats-Collection), which is its real name. It was never part of onionHEN. ([#161](https://github.com/ItsJokerZz/nexHEN/issues/161))
+
 #### Cheats & Patches fixes
 
 - Cheats that use spare memory for their own code or values, such as many master codes, are no longer refused because that memory doesn't match the cheat file. The game's own code is still checked. ([#146](https://github.com/ItsJokerZz/nexHEN/issues/146))
@@ -41,10 +45,15 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 
 - Turning a cheat on or off no longer pauses the game or changes the protection of its code, which could freeze or crash games. The game is only paused when a cheat needs memory the game doesn't have yet. ([#152](https://github.com/ItsJokerZz/nexHEN/issues/152))
 - Patches are written the same way, so applying one no longer changes the protection of the game's code either.
+- Turning on a patch for a PS5 game no longer attaches a debugger to the game while it starts. Some PS5 games stall or crash when that happens. ([#158](https://github.com/ItsJokerZz/nexHEN/issues/158))
 - On 14.00 and later the console can lock the code of PS5 games so nothing can read or change it. Cheats and patches for a locked game are now refused with a notification. Before, cheats said the game was still loading, and writing to locked code could crash the console. ([#152](https://github.com/ItsJokerZz/nexHEN/issues/152))
 - Turning on a cheat before the game has loaded that part of its code now says to try again in a moment.
 - Cheats that change a system library are refused, because every running app shares those files.
 - If a game doesn't start in Pro mode, patches that need Pro mode are left out and a notification says to start the game again. Applying them anyway could hang the game, such as Driveclub.
+
+#### Home screen fixes
+
+- On newer firmware, such as 14.23, the home screen could restart a few seconds after nexHEN loaded and come back without the nexHEN button or toolbox. One of nexHEN's hooks overwrote code that other threads were still using, which it no longer does. ([#141](https://github.com/ItsJokerZz/nexHEN/issues/141), [#160](https://github.com/ItsJokerZz/nexHEN/issues/160))
 
 #### Folder fixes
 
@@ -61,6 +70,7 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 
 #### Toolbox fixes
 
+- **Fan Target** and the **Game Overlay** colors save the value you pick. Before, the slider moved but went back to the old value when you left the page. ([#150](https://github.com/ItsJokerZz/nexHEN/issues/150), [#149](https://github.com/ItsJokerZz/nexHEN/issues/149))
 - **Fan Target** is put back when the console goes back to its own 91 °C. Before, nexHEN took that for another app's choice and saved it over yours. **Reset Fan Target** now goes to 91 °C too, instead of 95 °C. ([#150](https://github.com/ItsJokerZz/nexHEN/issues/150))
 - The button prompts at the bottom of toolbox pages have the same dark background as the console's own.
 - Extra Memory for PS4 Games now reaches games that start quickly, such as Driveclub and Minecraft. It was added after the console had already set the game's memory, so patches that need it could crash the game. On 7.00 and up, the part that goes to flexible memory was also written to the wrong place. It also no longer asks for more memory than the console has left, which stopped games such as BO3 from starting.
