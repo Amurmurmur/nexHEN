@@ -1536,6 +1536,7 @@ static bool load_before_main(const process_info &game,
 #ifdef __PROSPERO__
   apply_patches(game, stub.code, stub.code_end, stub.locked);
   hold_120hz(game, held.stub);
+  allow_4k_output(game);
   wait_game_flexible(pid);
 #else
   apply_patches(game);

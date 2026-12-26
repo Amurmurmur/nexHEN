@@ -32,6 +32,7 @@ extern "C" const uint32_t hfr_stub_refs[], hfr_stub_refs_end[];
 extern "C" const uint8_t hfr_flag_stub[], hfr_flag_info[], hfr_flag_call[],
     hfr_flag_next[], hfr_flag_field[], hfr_flag_bits[], pro_flag_titles[],
     pro_flag_next[], pro_flag_field[], hfr_flag_stub_end[];
+extern "C" const uint8_t uhd_stub[], uhd_open[], uhd_allow[], uhd_stub_end[];
 
 asm(R"(
   .pushsection .rodata
@@ -222,6 +223,41 @@ pro_flag_field:
   ret
   .org hfr_flag_stub + 240, 0
 hfr_flag_stub_end:
+  .att_syntax prefix
+  .popsection
+)");
+
+asm(R"(
+  .pushsection .rodata
+  .intel_syntax noprefix
+  .p2align 4
+  .globl uhd_stub
+  .hidden uhd_stub
+  .globl uhd_open
+  .hidden uhd_open
+  .globl uhd_allow
+  .hidden uhd_allow
+  .globl uhd_stub_end
+  .hidden uhd_stub_end
+uhd_stub:
+  push rbx
+  .byte 0x48, 0xb8
+uhd_open:
+  .quad 0
+  call rax
+  mov ebx, eax
+  test eax, eax
+  jle 1f
+  mov edi, eax
+  .byte 0x48, 0xb8
+uhd_allow:
+  .quad 0
+  call rax
+1:
+  mov eax, ebx
+  pop rbx
+  ret
+uhd_stub_end:
   .att_syntax prefix
   .popsection
 )");
@@ -422,17 +458,12 @@ bool write_slot(pid_t pid, uintptr_t slot, uint64_t value, bool attached) {
   return !pt_copyin(pid, &value, slot, sizeof(value));
 }
 
-uintptr_t map_hook(pid_t pid, const hfr_data &data) {
-  const intptr_t stub = pt_mmap(pid, 0, 2 * kHfrPage, PROT_READ | PROT_WRITE,
+uintptr_t map_pages(pid_t pid, const std::vector<uint8_t> &page) {
+  const intptr_t stub = pt_mmap(pid, 0, page.size(), PROT_READ | PROT_WRITE,
                                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 
   if (stub == -1 || !stub)
     return 0;
-
-  std::vector<uint8_t> page(2 * kHfrPage, 0);
-
-  memcpy(page.data(), hfr_stub, (size_t)(hfr_stub_end - hfr_stub));
-  memcpy(page.data() + kHfrPage, &data, sizeof(data));
 
   if (!pt_copyin(pid, page.data(), stub, page.size()) &&
       !pt_mprotect(pid, stub, kHfrPage, PROT_READ) &&
@@ -442,6 +473,15 @@ uintptr_t map_hook(pid_t pid, const hfr_data &data) {
   pt_munmap(pid, stub, page.size());
 
   return 0;
+}
+
+uintptr_t map_hook(pid_t pid, const hfr_data &data) {
+  std::vector<uint8_t> page(2 * kHfrPage, 0);
+
+  memcpy(page.data(), hfr_stub, (size_t)(hfr_stub_end - hfr_stub));
+  memcpy(page.data() + kHfrPage, &data, sizeof(data));
+
+  return map_pages(pid, page);
 }
 
 bool place_hook(pid_t pid, const hfr_data &data, uintptr_t code,
@@ -979,6 +1019,62 @@ void update_launch_flags() {
   if (++failures == kFlagAttempts && !wanted.pro.empty())
     notify("Pro mode could not be turned on; restart the console and try "
            "again");
+}
+
+void allow_4k_output(const process_info &game) {
+  const pid_t pid = game.process_id;
+  const char *tid = game.tid.c_str();
+  const char *const names[2] = {"sceVideoOutOpen",
+                                "sceVideoOutAddBuffer4k2kPrivilege"};
+  uint32_t videoout = 0;
+
+  if (!game.tid.starts_with("CUSA") || !patches_wanted(game.tid))
+    return;
+
+  if (kernel_dynlib_handle(pid, "libSceVideoOut.sprx", &videoout)) {
+    hen_log(WARN, "[4K] %s has no libSceVideoOut.sprx loaded at its entry",
+            tid);
+    return;
+  }
+
+  uint64_t open = kernel_dynlib_dlsym(pid, videoout, names[0]), current = 0;
+  const uint64_t allow = kernel_dynlib_dlsym(pid, videoout, names[1]);
+  std::vector<uintptr_t> slots[2];
+
+  import_slots(pid, videoout, names, slots);
+
+  if (!open || !allow || slots[0].empty()) {
+    hen_log(WARN, "[4K] %s: %s was not found", tid,
+            open && allow ? "its import of sceVideoOutOpen"
+                          : names[open ? 1 : 0]);
+    return;
+  }
+
+  if (!kernel_proc_copyout(pid, slots[0][0], &current, sizeof(current)) &&
+      current)
+    open = current;
+
+  std::vector<uint8_t> page(kHfrPage, 0);
+
+  memcpy(page.data(), uhd_stub, (size_t)(uhd_stub_end - uhd_stub));
+  memcpy(page.data() + (uhd_open - uhd_stub), &open, sizeof(open));
+  memcpy(page.data() + (uhd_allow - uhd_stub), &allow, sizeof(allow));
+
+  const uintptr_t hook = map_pages(pid, page);
+  size_t moved = 0;
+
+  if (!hook) {
+    hen_log(ERROR, "[4K] %s: could not write the hook", tid);
+    return;
+  }
+
+  for (uintptr_t slot : slots[0])
+    moved += write_slot(pid, slot, hook, true);
+
+  hen_log(moved == slots[0].size() ? INFO : WARN,
+          "[4K] %s: 4K output is allowed, hooked %zu of %zu import(s) of "
+          "sceVideoOutOpen",
+          tid, moved, slots[0].size());
 }
 
 void enable_120hz(const process_info &game, uintptr_t code, uintptr_t address) {

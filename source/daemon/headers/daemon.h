@@ -199,6 +199,7 @@ void apply_patches(const process_info &game, uintptr_t busy = 0,
 bool wants_120hz(const std::string &tid);
 constexpr size_t kHfrCodeRoom = 0x100;
 constexpr size_t kHfrDataRoom = 0x30;
+void allow_4k_output(const process_info &game);
 void enable_120hz(const process_info &game, uintptr_t code, uintptr_t address);
 void import_slots(pid_t pid, uint32_t skip, const char *const (&names)[2],
                   std::vector<uintptr_t> (&slots)[2], const char *folder = "");
