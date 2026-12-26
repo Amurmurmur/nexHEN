@@ -94,7 +94,7 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 #### Payload and service fixes
 
 - The FTP server and the RNPS dumper can decrypt system files on 14.40 and 14.42.
-- On 14.00 and later the FTP server no longer tries to decrypt the code of PS5 games, which could crash the console. The console locks that code, so the download is refused with a message. Turn decryption off to download the encrypted file. ([ps5-payload-dev/ftpsrv#40](https://github.com/ps5-payload-dev/ftpsrv/issues/40))
+- On 14.00 and later the FTP server no longer tries to decrypt the code of PS5 games, which could crash the console. The console locks that code, so the original encrypted file is sent instead. ([ps5-payload-dev/ftpsrv#40](https://github.com/ps5-payload-dev/ftpsrv/issues/40))
 - An FTP download that cannot be decrypted now fails with a message instead of leaving the FTP program waiting.
 - The GDB server uses the right startup address on 14.00 and later.
 
