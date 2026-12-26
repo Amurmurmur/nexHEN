@@ -540,6 +540,18 @@ static void *app_thread(void *) {
             continue;
           }
 
+          if (elf_plugin(binding.path)) {
+            std::string message;
+
+            if (set_plugin(current_pid, binding.path, true, message))
+              loaded++;
+            else
+              hen_log(WARN, "[Plugins] Autoload %s into %s failed: %s",
+                      binding.path.c_str(), tid.c_str(), message.c_str());
+
+            continue;
+          }
+
           if (!drives_waited) {
             drives_waited = true;
             wait_for_drives(tid, current_pid, mounted_sandbox, mounted_tid);

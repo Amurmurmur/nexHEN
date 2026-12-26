@@ -85,7 +85,7 @@ static bool raw_elf(const std::string &path, bool module) {
          elf_is_module(image.data, image.size) == module;
 }
 
-static bool elf_plugin(const std::string &path) { return raw_elf(path, false); }
+bool elf_plugin(const std::string &path) { return raw_elf(path, false); }
 
 static bool raw_module(const std::string &path) { return raw_elf(path, true); }
 
