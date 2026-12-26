@@ -192,7 +192,7 @@ bool patches_wanted(const std::string &tid);
 std::vector<std::string> pro_mode_titles();
 struct process_info;
 void apply_patches(const process_info &game, uintptr_t busy = 0,
-                   uintptr_t busy_end = 0);
+                   uintptr_t busy_end = 0, bool locked = false);
 
 #ifdef __PROSPERO__
 bool wants_120hz(const std::string &tid);

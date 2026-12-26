@@ -846,6 +846,11 @@ const char *apply_line(const patch_target &target, const game_patch &patch,
   if (bytes.empty())
     return "its value is empty";
 
+  std::vector<uint8_t> seen(bytes.size(), 0);
+
+  if (!read_game(target.pid, address, seen))
+    return "the game's memory could not be read there";
+
   return write_process(target.pid, address, bytes)
              ? nullptr
              : "the game's memory could not be written";
@@ -1211,7 +1216,7 @@ std::vector<std::string> pro_mode_titles() {
 }
 
 void apply_patches(const process_info &game, uintptr_t busy,
-                   uintptr_t busy_end) {
+                   uintptr_t busy_end, bool locked) {
   const pid_t pid = game.process_id;
   const std::string process = proc_name(pid);
   const std::string version = title_version(game.tid);
@@ -1291,7 +1296,11 @@ void apply_patches(const process_info &game, uintptr_t busy,
             process.c_str());
   }
 
-  if (failed)
+  if (failed && locked)
+    notify("This firmware locks the code of %s; applied %d patch(es), left out "
+           "%d line(s)",
+           game.tid.c_str(), applied, failed);
+  else if (failed)
     notify("Applied %d patch(es) to %s; %d line(s) failed", applied,
            game.tid.c_str(), failed);
   else
