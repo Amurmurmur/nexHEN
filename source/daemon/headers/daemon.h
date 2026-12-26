@@ -155,6 +155,7 @@ struct abi_spoof {
 };
 struct process_info;
 bool plugin_visible(const process_info &game, const std::string &path);
+GameRoom game_room(const process_info &game);
 void start_early_load_watch();
 pid_t held_game_pid();
 long module_call(bool load, pid_t pid, const char *path, uint32_t handle,
@@ -199,6 +200,8 @@ bool wants_120hz(const std::string &tid);
 constexpr size_t kHfrCodeRoom = 0x100;
 constexpr size_t kHfrDataRoom = 0x30;
 void enable_120hz(const process_info &game, uintptr_t code, uintptr_t address);
+void import_slots(pid_t pid, uint32_t skip, const char *const (&names)[2],
+                  std::vector<uintptr_t> (&slots)[2], const char *folder = "");
 void update_launch_flags();
 #endif
 

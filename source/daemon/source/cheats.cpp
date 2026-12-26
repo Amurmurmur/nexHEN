@@ -980,19 +980,12 @@ patch_result write_patch(pid_t pid, uintptr_t addr,
   return PATCH_DONE;
 }
 
-struct game_hold {
-  pid_t pid;
-  bool held;
-
-  explicit game_hold(pid_t game) : pid(game), held(pt_attach(game) >= 0) {
+struct game_hold : Attachment {
+  explicit game_hold(pid_t game)
+      : Attachment(game, game_room(get_process(game))) {
     if (!held)
       hen_log(ERROR, "[Cheats] Could not attach to %d: %s", pid,
               sce_error(errno).c_str());
-  }
-
-  ~game_hold() {
-    if (held)
-      pt_detach(pid, 0);
   }
 };
 

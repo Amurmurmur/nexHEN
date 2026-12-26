@@ -22,6 +22,7 @@ along with this program; see the file COPYING. If not, see
 #include "globals.h"
 #include "log.h"
 #include "payload.h"
+#include "plugins_internal.h"
 #include "playtime.h"
 #include "process.h"
 #include "sdk_defs.h"
@@ -521,7 +522,7 @@ static void *app_thread(void *) {
         int loaded = 0;
         bool drives_waited = false;
 
-        for (const plugin_binding &binding : bindings) {
+        for (plugin_binding &binding : bindings) {
           if (plugin_auto_titles(&binding).empty())
             continue;
 
@@ -533,6 +534,8 @@ static void *app_thread(void *) {
                     tid.c_str());
             continue;
           }
+
+          binding.path = plugin_detail::ready_plugin(binding.path);
 
           if (plugin_loaded(current_pid, binding.path.c_str()) ||
               plugin_loaded(current_pid, spoof_path(binding.path).c_str())) {
@@ -583,7 +586,9 @@ static void *app_thread(void *) {
           abi_spoof spoof;
           const std::string path =
               spoof.path_for(binding.path, tid, current_pid);
-          const PluginCall call = load_plugin(current_pid, path.c_str());
+          const PluginCall call =
+              load_plugin(current_pid, path.c_str(), remote_timeout_ms,
+                          game_room(get_process(current_pid)));
 
           log_plugin_call("load", path, current_pid, call);
 

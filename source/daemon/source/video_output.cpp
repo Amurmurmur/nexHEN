@@ -294,8 +294,10 @@ void report_120hz(const hfr_data &data, const char *tid) {
   }
 }
 
+} // namespace
+
 void import_slots(pid_t pid, uint32_t skip, const char *const (&names)[2],
-                  std::vector<uintptr_t> (&slots)[2]) {
+                  std::vector<uintptr_t> (&slots)[2], const char *folder) {
   char nids[2][12] = {};
 
   for (int i = 0; i < 2; ++i)
@@ -309,7 +311,7 @@ void import_slots(pid_t pid, uint32_t skip, const char *const (&names)[2],
     if (handle == skip || kernel_dynlib_obj(pid, handle, &module) ||
         !module.mapbase || !module.dynsec ||
         kernel_dynlib_path(pid, handle, path, sizeof(path)) ||
-        strstr(path, "/system") ||
+        strstr(path, "/system") || strncmp(path, folder, strlen(folder)) ||
         kernel_copyout(module.dynsec, &dynsec, sizeof(dynsec)) < 0)
       continue;
 
@@ -349,6 +351,8 @@ void import_slots(pid_t pid, uint32_t skip, const char *const (&names)[2],
     }
   }
 }
+
+namespace {
 
 void *watch_120hz(void *arg) {
   std::unique_ptr<hfr_watch> watch(static_cast<hfr_watch *>(arg));
