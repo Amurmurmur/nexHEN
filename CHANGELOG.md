@@ -47,14 +47,14 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 - Turning a cheat on or off no longer pauses the game or changes the protection of its code, which could freeze or crash games. The game is only paused when a cheat needs memory the game doesn't have yet. ([#152](https://github.com/ItsJokerZz/nexHEN/issues/152))
 - Patches are written the same way, so applying one no longer changes the protection of the game's code either.
 - Turning on a patch for a PS5 game no longer attaches a debugger to the game while it starts. Some PS5 games stall or crash when that happens. ([#158](https://github.com/ItsJokerZz/nexHEN/issues/158))
-- On 14.00 and later the console can lock the code of PS5 games so nothing can read or change it. Cheats and patches for a locked game are now refused with a notification. Before, cheats said the game was still loading, and writing to locked code could crash the console. ([#152](https://github.com/ItsJokerZz/nexHEN/issues/152))
+- On 14.00 and later the console can lock the code of PS5 games so nothing can read or change it. Cheats and patches that only change a locked game's data still work. The ones that change its code are refused with a notification, and the rest of a patch is still applied. Before, cheats said the game was still loading, and writing to locked code could crash the console. ([#152](https://github.com/ItsJokerZz/nexHEN/issues/152))
 - Turning on a cheat before the game has loaded that part of its code now says to try again in a moment.
 - Cheats that change a system library are refused, because every running app shares those files.
 - If a game doesn't start in Pro mode, patches that need Pro mode are left out and a notification says to start the game again. Applying them anyway could hang the game, such as Driveclub.
 
 #### Home screen fixes
 
-- On newer firmware, such as 14.23, the home screen could restart a few seconds after nexHEN loaded and come back without the nexHEN button or toolbox. One of nexHEN's hooks overwrote code that other threads were still using, which it no longer does. ([#141](https://github.com/ItsJokerZz/nexHEN/issues/141), [#160](https://github.com/ItsJokerZz/nexHEN/issues/160))
+- On newer firmware, such as 14.23, the home screen could restart a few seconds after nexHEN loaded and come back without the nexHEN button or toolbox. One of nexHEN's hooks overwrote code that other threads were still using, which it no longer does. nexHEN also wrote its hooks when the console had not unlocked that memory for it, which is most likely while the home screen is still starting. It now tries again until the memory is unlocked, and leaves the hook out if it never is. ([#141](https://github.com/ItsJokerZz/nexHEN/issues/141), [#160](https://github.com/ItsJokerZz/nexHEN/issues/160))
 
 #### Folder fixes
 
@@ -85,10 +85,17 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 
 - The log no longer warns about a plugin that is set for a different game.
 - Plain ELF plugins that are set to load automatically now do. Before, nexHEN tried to load them as modules, which failed, and they only worked when loaded by hand. ([#164](https://github.com/ItsJokerZz/nexHEN/pull/164))
+- ELF plugins that load automatically now start before the game does, like `.prx` plugins. The game also gets its own permissions back before it goes on, because the ones an ELF gives it could make the console refuse the game's own files and crash it.
+- Loading a plugin no longer stops a PS5 game with a debugger when the game leaves room to do without. After such a stop, some games showed blank pictures or stayed on a black screen, such as Grand Theft Auto VI on 14.40. ([#165](https://github.com/ItsJokerZz/nexHEN/issues/165))
+- Automatic plugins also start before the game when the console locks its code, on 14.00 and later.
+- Unsigned `.prx` and `.sprx` plugins are signed when they load automatically too. Before, nexHEN only signed them when you loaded them by hand.
+- Fake-signed `.self` plugins that hold a program are loaded like plain ELF plugins.
 
 #### Payload and service fixes
 
 - The FTP server and the RNPS dumper can decrypt system files on 14.40 and 14.42.
+- On 14.00 and later the FTP server no longer tries to decrypt the code of PS5 games, which could crash the console. The console locks that code, so the download is refused with a message. Turn decryption off to download the encrypted file. ([ps5-payload-dev/ftpsrv#40](https://github.com/ps5-payload-dev/ftpsrv/issues/40))
+- An FTP download that cannot be decrypted now fails with a message instead of leaving the FTP program waiting.
 - The GDB server uses the right startup address on 14.00 and later.
 
 <br>
