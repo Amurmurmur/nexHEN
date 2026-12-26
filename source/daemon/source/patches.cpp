@@ -53,6 +53,8 @@ const struct {
 static_assert(std::size(patch_sources) == SHELLUI_PATCH_SOURCES,
               "Patch sources must match the toolbox list");
 
+constexpr int kNeoEnablerSource = 2;
+
 constexpr uint32_t kProModeAttribute = 0x800000;
 
 int download_source = 0;
@@ -437,6 +439,23 @@ void read_patch_file(const std::string &path, const std::string &ext,
     read_xml_patches(path, text, tid, named, out);
 }
 
+int patch_source(const std::string &path) {
+  for (int s = 0; s < (int)std::size(patch_sources); ++s)
+    if (path.starts_with(std::string(PATCHES_DIRECTORY) +
+                         patch_sources[s].folder))
+      return s;
+
+  return -1;
+}
+
+bool neo_enabler_file(int from, const std::string &stem) {
+  if (from >= 0)
+    return from == kNeoEnablerSource;
+
+  return stem.size() > 10 && stem[stem.size() - 10] == '_' &&
+         valid_title_id(stem.substr(stem.size() - 9));
+}
+
 std::vector<game_patch> game_patches(const std::string &tid) {
   std::vector<game_patch> patches;
 
@@ -446,15 +465,9 @@ std::vector<game_patch> game_patches(const std::string &tid) {
   const int source = config_integer("patches.source");
 
   for (const std::string &path : storage_files("patches", 1)) {
-    bool other_source = false;
+    const int from = patch_source(path);
 
-    for (int s = 0; s < (int)std::size(patch_sources); ++s)
-      if (s != source &&
-          path.rfind(std::string(PATCHES_DIRECTORY) + patch_sources[s].folder,
-                     0) == 0)
-        other_source = true;
-
-    if (other_source)
+    if (from >= 0 && from != source)
       continue;
 
     const std::string name = path.substr(path.rfind('/') + 1);
@@ -471,7 +484,13 @@ std::vector<game_patch> game_patches(const std::string &tid) {
     if (!named && valid_title_id(stem))
       continue;
 
+    const size_t known = patches.size();
+
     read_patch_file(path, ext, tid, named, patches);
+
+    if (!neo_enabler_file(from, stem))
+      for (size_t i = known; i < patches.size(); ++i)
+        patches[i].needs.clear();
   }
 
   return patches;
