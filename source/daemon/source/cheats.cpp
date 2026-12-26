@@ -89,8 +89,8 @@ static const struct {
     {"etaHEN", "etaHEN/PS5_Cheats", "", hen_indexes, std::size(hen_indexes)},
     {"GoldHEN", "GoldHEN/GoldHEN_Cheat_Repository", "", hen_indexes,
      std::size(hen_indexes)},
-    {"HEN Cheats Collection", "TeeKay87/HEN-Cheats-Collection", "cheats/",
-     hen_indexes, std::size(hen_indexes)},
+    {"TeeKay87", "TeeKay87/HEN-Cheats-Collection", "cheats/", hen_indexes,
+     std::size(hen_indexes)},
     {"shadPS4", "shadps4-emu/ps4_cheats", "", shadps4_indexes,
      std::size(shadps4_indexes)},
 };

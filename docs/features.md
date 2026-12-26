@@ -49,7 +49,7 @@ nexHEN speaks the same language as the HENs you already use, so your tools keep 
 - The Discord RPC server uses etaHEN's protocol, so the same PC client works, now for PS4 games too.
 - `plugins.ini` keeps the familiar `[DEFAULT]`, title ID and `?autoload` layout, and GoldHEN-style plugins get their `plugin_load` and `plugin_unload` calls.
 - Plugins built with the GoldHEN SDK can use its calls (syscall 500) for log messages, jailbreak, game info, game memory and loading modules. **PS5**: this covers the plugins nexHEN loads.
-- Cheats come from your pick of etaHEN's, GoldHEN's, the HEN Cheats Collection's or shadPS4's cheat repositories.
+- Cheats come from your pick of etaHEN's, GoldHEN's, TeeKay87's or shadPS4's cheat repositories.
 - Game patches use the same XML files as GoldHEN and ps-patch-system, and the older JSON and YML patch files still work.
 - Payloads, plugins and packages you already have from another HEN are found where they are, such as `/data/GoldHEN/plugins` or `/data/etaHEN/payloads` ([where nexHEN looks](configuration.md#where-nexhen-looks-for-files)).
 

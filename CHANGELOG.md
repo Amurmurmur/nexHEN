@@ -27,7 +27,7 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 
 #### Cheats & Patches
 
-- The **OnionHEN** cheat source is now called [HEN Cheats Collection](https://github.com/TeeKay87/HEN-Cheats-Collection), which is its real name. It was never part of onionHEN. ([#161](https://github.com/ItsJokerZz/nexHEN/issues/161))
+- The **OnionHEN** cheat source is now called **TeeKay87**, after the author of the [HEN Cheats Collection](https://github.com/TeeKay87/HEN-Cheats-Collection) it downloads from. It had the old name because onionHEN uses the same collection. ([#161](https://github.com/ItsJokerZz/nexHEN/issues/161))
 
 #### Cheats & Patches fixes
 
