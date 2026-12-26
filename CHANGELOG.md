@@ -36,6 +36,7 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 #### Toolbox fixes
 
 - **Fan Target** now says why when the console doesn't take the new target, instead of quietly going back to the old one. ([#150](https://github.com/ItsJokerZz/nexHEN/issues/150))
+- The log says which setting was changed, not only its new value. ([#147](https://github.com/ItsJokerZz/nexHEN/issues/147))
 
 <br>
 
@@ -83,6 +84,7 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 #### Plugin fixes
 
 - The log no longer warns about a plugin that is set for a different game.
+- Plain ELF plugins that are set to load automatically now do. Before, nexHEN tried to load them as modules, which failed, and they only worked when loaded by hand. ([#164](https://github.com/ItsJokerZz/nexHEN/pull/164))
 
 #### Payload and service fixes
 
