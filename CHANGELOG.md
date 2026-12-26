@@ -102,6 +102,10 @@ Every release of nexHEN, newest first. Each version is split into changes for bo
 
 ### PS4
 
+#### Payloads
+
+- Payloads can use the kernel call GoldHEN provides (syscall 11) once nexHEN is loaded, to read and write kernel memory. Before, payloads that needed it could not find the kernel and failed. ([#162](https://github.com/ItsJokerZz/nexHEN/issues/162))
+
 #### Plugin fixes
 
 - Apps that load their own module into the home screen through syscall 500, such as SSPI for background downloads, are no longer refused with a permission error. The home screen keeps its own view of the console's folders while the module loads. ([#88](https://github.com/ItsJokerZz/nexHEN/issues/88))
