@@ -190,7 +190,8 @@ bool download_patches(int source);
 bool patches_wanted(const std::string &tid);
 std::vector<std::string> pro_mode_titles();
 struct process_info;
-void apply_patches(const process_info &game);
+void apply_patches(const process_info &game, uintptr_t busy = 0,
+                   uintptr_t busy_end = 0);
 
 #ifdef __PROSPERO__
 bool wants_120hz(const std::string &tid);
@@ -202,6 +203,7 @@ void update_launch_flags();
 
 enum patch_result { PATCH_DONE, PATCH_UNVERIFIED, PATCH_FAILED };
 
+bool read_game(pid_t pid, uintptr_t addr, std::vector<uint8_t> &bytes);
 patch_result write_patch(pid_t pid, uintptr_t addr,
                          const std::vector<uint8_t> &bytes, bool verify);
 

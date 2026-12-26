@@ -74,6 +74,8 @@ struct patch_target {
   pid_t pid;
   uintptr_t base;
   size_t size;
+  uintptr_t busy;
+  uintptr_t busy_end;
 };
 
 std::mutex patch_lock;
@@ -705,14 +707,18 @@ bool write_process(pid_t pid, uintptr_t address,
 uintptr_t find_in_module(const patch_target &target,
                          const std::vector<int> &pattern) {
   constexpr size_t chunk = 0x10000;
-  std::vector<uint8_t> buffer(chunk + pattern.size());
+  std::vector<uint8_t> buffer;
 
   for (size_t offset = 0; offset < target.size; offset += chunk) {
     const size_t wanted =
         std::min(chunk + pattern.size() - 1, target.size - offset);
 
-    if (wanted < pattern.size() ||
-        pt_copyout(target.pid, target.base + offset, buffer.data(), wanted))
+    if (wanted < pattern.size())
+      continue;
+
+    buffer.resize(wanted);
+
+    if (!read_game(target.pid, target.base + offset, buffer))
       continue;
 
     for (size_t at = 0; at + pattern.size() <= wanted; ++at) {
@@ -723,8 +729,11 @@ uintptr_t find_in_module(const patch_target &target,
               buffer[at + matched] == (uint8_t)pattern[matched]))
         ++matched;
 
-      if (matched == pattern.size())
-        return target.base + offset + at;
+      const uintptr_t found = target.base + offset + at;
+
+      if (matched == pattern.size() &&
+          (found >= target.busy_end || found + matched <= target.busy))
+        return found;
     }
   }
 
@@ -1201,7 +1210,8 @@ std::vector<std::string> pro_mode_titles() {
   return titles;
 }
 
-void apply_patches(const process_info &game) {
+void apply_patches(const process_info &game, uintptr_t busy,
+                   uintptr_t busy_end) {
   const pid_t pid = game.process_id;
   const std::string process = proc_name(pid);
   const std::string version = title_version(game.tid);
@@ -1254,7 +1264,7 @@ void apply_patches(const process_info &game) {
   }
 
   const patch_target target{pid, (uintptr_t)module.mapbase,
-                            (size_t)module.mapsize};
+                            (size_t)module.mapsize, busy, busy_end};
   int applied = 0, failed = 0;
 
   for (const game_patch &patch : wanted) {

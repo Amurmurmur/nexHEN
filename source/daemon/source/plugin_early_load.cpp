@@ -757,7 +757,7 @@ static StubEntry stub_enter(const process_info &game, uintptr_t entry,
   if (!code.at || !jump.fits || !stub_run(stub, code) ||
       !stub_write(stub, jump.at, jump.bytes.data(), jump.bytes.size()) ||
       !stub_write(stub, entry + 1, &open, sizeof(open))) {
-    stub.gate = 0;
+    stub.gate = stub.code = stub.code_end = 0;
 
     if (!stub_write(stub, entry, stub.original, stub_entry_size))
       hen_log(ERROR, "[Plugins] PID %d: could not put back the bytes at 0x%lx",
@@ -1235,7 +1235,7 @@ static bool load_before_main(const process_info &game,
   entry_stub stub;
   const bool native = game.tid.starts_with("PPSA");
   const bool patching = patches_wanted(game.tid);
-  const StubEntry stubbed = patching || (!native && wants_120hz(game.tid))
+  const StubEntry stubbed = !native && (patching || wants_120hz(game.tid))
                                 ? StubEntry::NoRoom
                                 : stub_enter(game, entry, stub);
 
@@ -1281,11 +1281,12 @@ static bool load_before_main(const process_info &game,
 
   mount_drives_early(game, false);
 
-  apply_patches(game);
-
 #ifdef __PROSPERO__
+  apply_patches(game, stub.code, stub.code_end);
   hold_120hz(game, held.stub);
   wait_game_flexible(pid);
+#else
+  apply_patches(game);
 #endif
 
   if (!paths.empty())
