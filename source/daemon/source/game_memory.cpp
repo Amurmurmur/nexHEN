@@ -155,6 +155,57 @@ bool block_shape(const uint64_t *q, unsigned at, bool &anchored) {
   return true;
 }
 
+void save_extended_block(const extended_block &block) {
+  char text[48];
+  const int length =
+      snprintf(text, sizeof(text), "%#x %#lx\n",
+               (unsigned)kernel_get_fw_version(),
+               (unsigned long)(block.size - KERNEL_ADDRESS_DATA_BASE));
+
+  write_asset(MEMORY_OFFSET_FILE, reinterpret_cast<uint8_t *>(text), length);
+}
+
+bool saved_extended_block(extended_block &found) {
+  static uint8_t pages[2 * kPage];
+  const unsigned at = refs_offset() / 8;
+  unsigned firmware = 0;
+  unsigned long offset = 0;
+  uint64_t q[kBlockWords];
+  bool anchored = false;
+
+  if (sscanf(read_text_file(MEMORY_OFFSET_FILE).c_str(), "%x %lx", &firmware,
+             &offset) != 2 ||
+      firmware != (unsigned)kernel_get_fw_version() || (offset & 7) ||
+      offset >= kDataSpanMax)
+    return false;
+
+  const uint64_t va = KERNEL_ADDRESS_DATA_BASE + offset;
+  const uint64_t page = va & ~(kPage - 1);
+  const uint64_t start = va - page;
+
+  if (!read_kernel_page(page, pages) ||
+      (start + sizeof(q) > kPage &&
+       !read_kernel_page(page + kPage, pages + kPage)))
+    return false;
+
+  memcpy(q, pages + start, sizeof(q));
+
+  if (!block_shape(q, at, anchored) || !anchored) {
+    hen_log(WARN,
+            "[Memory] The extended memory size is not at the saved data+%#lx, "
+            "searching for it",
+            offset);
+    return false;
+  }
+
+  found = {va, va + at * 8};
+  hen_log(INFO,
+          "[Memory] Extended memory size is at the saved data+%#lx "
+          "(references at +%#x)",
+          offset, at * 8);
+  return true;
+}
+
 bool find_extended_block(extended_block &found) {
   const int64_t started = uptime_ms();
   const uint64_t end = kernel_data_end();
@@ -202,6 +253,8 @@ bool find_extended_block(extended_block &found) {
   hen_log(DEBUG, "[Memory] Read %d page(s), skipped %d unmapped, in %lld ms",
           read, skipped, (long long)(uptime_ms() - started));
 
+  const bool certain = matches == 1;
+
   if (!matches && loose_matches == 1) {
     matches = 1;
     found = loose;
@@ -220,6 +273,10 @@ bool find_extended_block(extended_block &found) {
           "+%#lx), found in %lld ms",
           found.size - data, found.refs - found.size,
           (long long)(uptime_ms() - started));
+
+  if (certain)
+    save_extended_block(found);
+
   return true;
 }
 
@@ -633,6 +690,25 @@ bool ps4_game(uint32_t type) {
   return (type & 0xffff) == 0xf000 || type == 0xf100;
 }
 
+void log_open_game(const extended_block &block) {
+  app_budget budget{};
+  uint64_t size = 0;
+
+  if (!read_app_budget(block, budget) || !ps4_game(budget.type) ||
+      kernel_copyout(block.size, &size, sizeof(size)))
+    return;
+
+  if (size)
+    hen_log(DEBUG,
+            "[Memory] A PS4 game is already open with %s of extra direct "
+            "memory",
+            size_text(size).c_str());
+  else
+    hen_log(WARN,
+            "[Memory] A PS4 game was opened before extra memory was ready, so "
+            "it has none; close it and open it again");
+}
+
 uint64_t raise_at_launch(const extended_block &block,
                          const std::set<std::string> &before,
                          std::string &tid) {
@@ -775,7 +851,7 @@ void *game_memory_thread(void *) {
 
     if (!searched) {
       searched = true;
-      found = find_extended_block(block);
+      found = saved_extended_block(block) || find_extended_block(block);
     }
 
     if (!found)
@@ -798,6 +874,8 @@ void *game_memory_thread(void *) {
 
       if (refs != last && last != UINT32_MAX)
         hen_log(DEBUG, "[Memory] References went from %u to %u", last, refs);
+      else if (refs && last == UINT32_MAX)
+        log_open_game(block);
 
       if (!refs && last && last != UINT32_MAX) {
         uint64_t size = 0;
@@ -811,6 +889,7 @@ void *game_memory_thread(void *) {
                   "closed, so it is not the extended memory size; extra "
                   "memory is off until reboot",
                   block.size - KERNEL_ADDRESS_DATA_BASE, size);
+          remove(MEMORY_OFFSET_FILE);
           return nullptr;
         }
       }
