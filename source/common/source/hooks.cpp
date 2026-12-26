@@ -727,6 +727,50 @@ static bool near(uint64_t from, uint64_t to, int64_t range = INT32_MAX) {
   return distance >= -range && distance <= range;
 }
 
+static uint8_t *map_near(uint64_t address) {
+  const uint64_t base = address & ~(uint64_t)(PAGE_SIZE - 1);
+
+  for (uint64_t step = 1; step <= 512; step++)
+    for (int side = 0; side < 2; side++) {
+      uint64_t hint = side ? base + step * 0x100000 : base - step * 0x100000;
+      void *page = mmap((void *)hint, PAGE_SIZE, PROT_READ | PROT_WRITE,
+                        MAP_ANON | MAP_PRIVATE, -1, 0);
+
+      if (page == MAP_FAILED)
+        continue;
+
+      if (near(address, (uint64_t)page, 0x20000000) &&
+          make_rwx((uint64_t)page, PAGE_SIZE))
+        return (uint8_t *)page;
+
+      munmap(page, PAGE_SIZE);
+    }
+
+  return nullptr;
+}
+
+static constexpr size_t SYSCALL_HOOK_LENGTH = 7;
+
+static bool syscall_stub(uint64_t address, const uint8_t *code) {
+  static const uint8_t number[] = {0x48, 0xc7, 0xc0};
+  static const uint8_t call[] = {0x49, 0x89, 0xca, 0x0f, 0x05};
+
+  return !(address & 7) && !memcmp(code, number, sizeof(number)) &&
+         !memcmp(code + SYSCALL_HOOK_LENGTH, call, sizeof(call));
+}
+
+static void write_code(uint64_t address, const uint8_t *code, size_t length) {
+  if ((address & 7) || length > sizeof(uint64_t)) {
+    memcpy((void *)address, code, length);
+    return;
+  }
+
+  uint64_t word = __atomic_load_n((uint64_t *)address, __ATOMIC_ACQUIRE);
+
+  memcpy(&word, code, length);
+  __atomic_store_n((uint64_t *)address, word, __ATOMIC_SEQ_CST);
+}
+
 static size_t relocate_code(uint8_t *out, const uint8_t *code, size_t length,
                             uint64_t address) {
   size_t written = 0;
@@ -859,7 +903,7 @@ void restore_hooks() {
         !make_rwx(hook.address, hook.hook_len))
       continue;
 
-    memcpy((void *)hook.address, hook.original_bytes, hook.hook_len);
+    write_code(hook.address, hook.original_bytes, hook.hook_len);
   }
 
   hen_log(INFO, "[HOOK] Restore pass done over %zu hook(s) recorded by pid %d",
@@ -903,6 +947,23 @@ void *detour_function(uint64_t address, void *destination) {
     memcpy(clean_bytes, (void *)address, hook_len);
   }
 
+  uint8_t *relay = nullptr;
+
+  if (hook_len == SYSCALL_HOOK_LENGTH || syscall_stub(address, clean_bytes)) {
+    relay = map_near(address);
+
+    if (!relay) {
+      hen_log(WARN,
+              "[HOOK] No free memory near 0x%lX for its jump, leaving it "
+              "unhooked",
+              (unsigned long)address);
+      return NULL;
+    }
+
+    emit_entry_jump(relay, (uint64_t)destination);
+    hook_len = SYSCALL_HOOK_LENGTH;
+  }
+
   size_t insn_len = 0;
   size_t insn_off = hook_len;
   uint8_t *trampoline = nullptr;
@@ -930,23 +991,7 @@ void *detour_function(uint64_t address, void *destination) {
     for (size_t i = 0; i < insn_len && i < 15; ++i)
       snprintf(insn + i * 3, 4, " %02x", clean_bytes[insn_off + i]);
 
-    const uint64_t base = address & ~(uint64_t)(PAGE_SIZE - 1);
-
-    for (uint64_t step = 1; step <= 512 && !trampoline; step++)
-      for (int side = 0; side < 2 && !trampoline; side++) {
-        uint64_t hint = side ? base + step * 0x100000 : base - step * 0x100000;
-        void *page = mmap((void *)hint, PAGE_SIZE, PROT_READ | PROT_WRITE,
-                          MAP_ANON | MAP_PRIVATE, -1, 0);
-
-        if (page == MAP_FAILED)
-          continue;
-
-        if (near(address, (uint64_t)page, 0x20000000) &&
-            make_rwx((uint64_t)page, PAGE_SIZE))
-          trampoline = (uint8_t *)page;
-        else
-          munmap(page, PAGE_SIZE);
-      }
+    trampoline = map_near(address);
 
     if (!trampoline ||
         !relocate_code(trampoline, clean_bytes, hook_len, address)) {
@@ -1006,8 +1051,16 @@ void *detour_function(uint64_t address, void *destination) {
 
   uint8_t entry_jump[MIN_HOOK_LENGTH];
 
-  emit_entry_jump(entry_jump, (uint64_t)destination);
-  memcpy((void *)address, entry_jump, sizeof(entry_jump));
+  if (relay) {
+    const int32_t distance = (int32_t)((int64_t)relay - (int64_t)(address + 5));
+
+    entry_jump[0] = 0xe9;
+    memcpy(entry_jump + 1, &distance, sizeof(distance));
+    write_code(address, entry_jump, 5);
+  } else {
+    emit_entry_jump(entry_jump, (uint64_t)destination);
+    write_code(address, entry_jump, sizeof(entry_jump));
+  }
 
   return (void *)trampoline;
 }
